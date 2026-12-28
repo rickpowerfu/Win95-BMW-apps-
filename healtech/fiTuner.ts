@@ -28,29 +28,103 @@ interface BikePreset {
   id: string;
   name: string;
   cylinders: number;
+  idleRpm: number;
   maxRpm: number;
+  rpmRows: number[];
+  tpsZeroMv: number;
+  tpsFullMv: number;
+  calibrationNote?: string;
 }
 
+const SPORT_RPM_ROWS = [1500, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 10000, 11000, 12000, 13000];
+const VZR1800_RPM_ROWS = [800, 1000, 1500, 2000, 2500, 3000, 3500, 4000, 4500, 5000, 5500, 6000, 6500];
+
 const BIKE_PRESETS: BikePreset[] = [
-  { id: 'cbr1000', name: 'Honda CBR1000RR', cylinders: 4, maxRpm: 13000 },
-  { id: 'yzfr1', name: 'Yamaha YZF-R1', cylinders: 4, maxRpm: 14000 },
-  { id: 'gsxr1000', name: 'Suzuki GSX-R1000', cylinders: 4, maxRpm: 13500 },
-  { id: 'zx10r', name: 'Kawasaki ZX-10R', cylinders: 4, maxRpm: 14000 },
-  { id: 's1000rr', name: 'BMW S1000RR', cylinders: 4, maxRpm: 14000 },
-  { id: 'panigale', name: 'Ducati Panigale V4', cylinders: 4, maxRpm: 14500 },
+  {
+    id: 'vzr1800',
+    name: 'Suzuki VZR1800 (M109R)',
+    cylinders: 2,
+    idleRpm: 950,
+    maxRpm: 6500,
+    rpmRows: VZR1800_RPM_ROWS,
+    tpsZeroMv: 1120,
+    tpsFullMv: 4320,
+    calibrationNote:
+      '1,783cc 54° V-Twin (Boulevard M109R / Intruder M1800R). Dual 56mm throttle bodies w/ STVA. Nominal SDS TPS closed voltage: 1.12V ±0.03V (middle dash in Dealer Mode @ 950 RPM). Sync rear/front TBs within 10 mmHg; plug PAIR valve on aftermarket drag pipes to prevent decel backfire.',
+  },
+  { id: 'cbr1000', name: 'Honda CBR1000RR', cylinders: 4, idleRpm: 1200, maxRpm: 13000, rpmRows: SPORT_RPM_ROWS, tpsZeroMv: 500, tpsFullMv: 4500 },
+  { id: 'yzfr1', name: 'Yamaha YZF-R1', cylinders: 4, idleRpm: 1250, maxRpm: 14000, rpmRows: SPORT_RPM_ROWS, tpsZeroMv: 680, tpsFullMv: 4250 },
+  { id: 'gsxr1000', name: 'Suzuki GSX-R1000', cylinders: 4, idleRpm: 1200, maxRpm: 13500, rpmRows: SPORT_RPM_ROWS, tpsZeroMv: 1120, tpsFullMv: 4300 },
+  { id: 'zx10r', name: 'Kawasaki ZX-10R', cylinders: 4, idleRpm: 1150, maxRpm: 14000, rpmRows: SPORT_RPM_ROWS, tpsZeroMv: 1020, tpsFullMv: 4220 },
+  { id: 's1000rr', name: 'BMW S1000RR', cylinders: 4, idleRpm: 1250, maxRpm: 14000, rpmRows: SPORT_RPM_ROWS, tpsZeroMv: 740, tpsFullMv: 4280 },
+  { id: 'panigale', name: 'Ducati Panigale V4', cylinders: 4, idleRpm: 1400, maxRpm: 14500, rpmRows: SPORT_RPM_ROWS, tpsZeroMv: 700, tpsFullMv: 4350 },
 ];
 
 const TPS_COLS = [0, 5, 10, 20, 40, 60, 80, 100];
-const RPM_ROWS = [1500, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 10000, 11000, 12000, 13000];
 
-const STORAGE_KEY = 'gemini95_healtech_fituner_v1';
+const STORAGE_KEY = 'gemini95_healtech_fituner_v2';
 
-function makeEmptyMap(): number[][] {
-  return RPM_ROWS.map(() => TPS_COLS.map(() => 0));
+function makeEmptyMap(rpmRows: number[] = VZR1800_RPM_ROWS): number[][] {
+  return rpmRows.map(() => TPS_COLS.map(() => 0));
 }
 
-function makePresetMap(preset: string): number[][] {
-  return RPM_ROWS.map((rpm, r) =>
+function makePresetMap(preset: string, bike: BikePreset): number[][] {
+  const rows = bike.rpmRows;
+  if (bike.id === 'vzr1800') {
+    // Authentic VZR1800 / M109R 1783cc V-Twin fuel trim profiles (800–6500 RPM)
+    const vzrPipesIntakes: number[][] = [
+      // TPS:  0   5  10  20  40  60  80 100
+      [0, 1, 2, 2, 1, 0, 0, 0], // 800
+      [1, 2, 3, 3, 2, 1, 1, 1], // 1000
+      [2, 4, 5, 4, 3, 2, 2, 2], // 1500
+      [3, 5, 6, 5, 4, 3, 3, 4], // 2000 (lean cruise surge zone)
+      [3, 5, 6, 5, 4, 4, 4, 5], // 2500
+      [2, 4, 5, 5, 5, 5, 5, 6], // 3000
+      [2, 3, 4, 5, 5, 6, 6, 7], // 3500
+      [2, 2, 4, 5, 6, 6, 7, 8], // 4000
+      [2, 2, 3, 5, 6, 7, 8, 9], // 4500
+      [2, 2, 3, 5, 6, 8, 9, 10], // 5000 (peak torque)
+      [2, 2, 3, 4, 6, 8, 9, 10], // 5500
+      [2, 1, 3, 4, 6, 7, 9, 10], // 6000
+      [1, 1, 2, 4, 5, 7, 8, 9], // 6500
+    ];
+    const vzrFullDrag: number[][] = [
+      [2, 2, 2, 2, 1, 0, 0, 0], // 800
+      [3, 3, 4, 3, 2, 2, 2, 2], // 1000
+      [4, 5, 6, 5, 4, 3, 3, 4], // 1500
+      [5, 6, 7, 6, 5, 5, 5, 6], // 2000
+      [5, 6, 7, 6, 6, 6, 6, 7], // 2500
+      [5, 5, 6, 6, 7, 7, 8, 9], // 3000
+      [4, 4, 5, 6, 7, 8, 9, 10], // 3500
+      [4, 4, 5, 7, 8, 9, 10, 11], // 4000
+      [4, 3, 5, 7, 8, 10, 11, 12], // 4500
+      [4, 3, 5, 7, 9, 10, 12, 13], // 5000
+      [4, 3, 4, 6, 9, 11, 12, 14], // 5500
+      [4, 2, 4, 6, 8, 10, 12, 14], // 6000
+      [3, 2, 3, 5, 7, 9, 11, 12], // 6500
+    ];
+    const vzrSmooth: number[][] = [
+      [1, 2, 2, 1, 0, 0, 0, 0],
+      [2, 3, 4, 2, 1, 0, 0, 0],
+      [3, 5, 6, 4, 2, 1, 0, 0],
+      [4, 6, 7, 5, 3, 1, 0, 0],
+      [3, 5, 6, 4, 2, 1, 0, 0],
+      [2, 4, 5, 3, 1, 0, 0, 0],
+      [1, 2, 3, 2, 1, 0, 0, 0],
+      [0, 1, 1, 1, 0, 0, 0, 0],
+      [0, 0, 0, 0, 0, 0, 0, 0],
+      [0, 0, 0, 0, 0, 0, 0, 0],
+      [0, 0, 0, 0, 0, 0, 0, 0],
+      [0, 0, 0, 0, 0, 0, 0, 0],
+      [0, 0, 0, 0, 0, 0, 0, 0],
+    ];
+    if (preset === 'stock') return makeEmptyMap(rows);
+    if (preset === 'slipon') return vzrPipesIntakes.map((r) => [...r]);
+    if (preset === 'full' || preset === 'decat') return vzrFullDrag.map((r) => [...r]);
+    if (preset === 'smooth') return vzrSmooth.map((r) => [...r]);
+  }
+
+  return rows.map((_rpm, r) =>
     TPS_COLS.map((tps, c) => {
       if (preset === 'stock') return 0;
       if (preset === 'slipon') {
@@ -115,13 +189,14 @@ export function initHealtechFiTuner(windowEl: HTMLDivElement): void {
 
   const saved = loadSaved();
   let tab: TunerTab = 'map';
-  let bikeId: string = saved?.bikeId || 's1000rr';
+  let bikeId: string = saved?.bikeId || 'vzr1800';
+  const initBike = BIKE_PRESETS.find((b) => b.id === bikeId) || BIKE_PRESETS[0];
   let activeSlot: 'A' | 'B' = saved?.activeSlot || 'A';
   let maps: { A: number[][]; B: number[][] } = {
-    A: Array.isArray(saved?.maps?.A) ? saved.maps.A : makePresetMap('slipon'),
-    B: Array.isArray(saved?.maps?.B) ? saved.maps.B : makeEmptyMap(),
+    A: Array.isArray(saved?.maps?.A) ? saved.maps.A : makePresetMap('slipon', initBike),
+    B: Array.isArray(saved?.maps?.B) ? saved.maps.B : makePresetMap('smooth', initBike),
   };
-  let selRow = 5;
+  let selRow = 3;
   let selCol = 4;
   let graphSliceCol = 7; // 100% TPS default
   let baudRate = 9600;
@@ -130,12 +205,12 @@ export function initHealtechFiTuner(windowEl: HTMLDivElement): void {
   let serialPort: any = null;
   let transferBusy = false;
   let transferPct = 0;
-  let statusMsg = 'Ready — Editing Map Slot A (Simulation Mode)';
+  let statusMsg = `Ready — ${initBike.name} Map Slot A (Simulation Mode)`;
   let engineSimOn = false;
-  let simRpm = 6200;
+  let simRpm = initBike.id === 'vzr1800' ? 2800 : 6200;
   let simTps = 40;
-  let tpsZeroMv = 740;
-  let tpsFullMv = 4280;
+  let tpsZeroMv = initBike.tpsZeroMv;
+  let tpsFullMv = initBike.tpsFullMv;
   let usbLog = `[${now()}] HealTech FI Tuner Pro USB v2.4 initialized\n[${now()}] Web Serial API: ${'serial' in navigator ? 'Available (Chromium USB ready)' : 'Unavailable — using Simulation Mode'}\n[${now()}] Loaded saved Map A & B.\n`;
   let aiBusy = false;
   let aiOutput = '';
@@ -161,6 +236,10 @@ export function initHealtechFiTuner(windowEl: HTMLDivElement): void {
     return BIKE_PRESETS.find((b) => b.id === bikeId) || BIKE_PRESETS[0];
   }
 
+  function activeRpmRows(): number[] {
+    return activeBike().rpmRows;
+  }
+
   function findClosestIndex(arr: number[], val: number): number {
     let best = 0;
     let bestDiff = Infinity;
@@ -175,7 +254,7 @@ export function initHealtechFiTuner(windowEl: HTMLDivElement): void {
   }
 
   function interpolatedTrim(rpm: number, tps: number): number {
-    const r = findClosestIndex(RPM_ROWS, rpm);
+    const r = findClosestIndex(activeRpmRows(), rpm);
     const c = findClosestIndex(TPS_COLS, tps);
     return currentMap()[r][c] || 0;
   }
@@ -264,7 +343,7 @@ export function initHealtechFiTuner(windowEl: HTMLDivElement): void {
     for (let i = 1; i <= 5; i++) {
       await delay(200);
       transferPct = i * 20;
-      const sampleRow = currentMap()[Math.min(RPM_ROWS.length - 1, i * 2)];
+      const sampleRow = currentMap()[Math.min(activeRpmRows().length - 1, i * 2)];
       if (direction === 'write') {
         appendLog(`TX BLOCK ${i}/5 (Slot ${activeSlot}): ${formatHexFrame(sampleRow.map((v) => (v + 128) & 0xff))}`);
       } else {
@@ -298,7 +377,7 @@ export function initHealtechFiTuner(windowEl: HTMLDivElement): void {
       version: '2.4',
       bike: activeBike().name,
       slot: activeSlot,
-      rpmAxis: RPM_ROWS,
+      rpmAxis: activeRpmRows(),
       tpsAxis: TPS_COLS,
       map: currentMap(),
     };
@@ -309,7 +388,7 @@ export function initHealtechFiTuner(windowEl: HTMLDivElement): void {
 
   function exportCsv() {
     const header = `RPM/TPS,${TPS_COLS.map((c) => `${c}%`).join(',')}`;
-    const rows = RPM_ROWS.map((rpm, r) => `${rpm},${currentMap()[r].join(',')}`).join('\n');
+    const rows = activeRpmRows().map((rpm, r) => `${rpm},${currentMap()[r].join(',')}`).join('\n');
     downloadTextFile(`FI_Tuner_${activeBike().id}_Slot${activeSlot}.csv`, `${header}\n${rows}`, 'text/csv;charset=utf-8');
     statusMsg = `Exported Slot ${activeSlot} CSV table.`;
     render();
@@ -336,7 +415,8 @@ export function initHealtechFiTuner(windowEl: HTMLDivElement): void {
     const flat = currentMap().flat();
     const maxAbs = Math.max(10, Math.ceil(Math.max(...flat.map((v) => Math.abs(v))) / 5) * 5);
 
-    const xOf = (idx: number) => padL + (idx / (RPM_ROWS.length - 1)) * pw;
+    const rpmRows = activeRpmRows();
+    const xOf = (idx: number) => padL + (idx / (rpmRows.length - 1)) * pw;
     const yOf = (val: number) => padT + ph / 2 - (val / maxAbs) * (ph / 2 - 4);
 
     // Grid
@@ -354,8 +434,8 @@ export function initHealtechFiTuner(windowEl: HTMLDivElement): void {
       ctx.fillText(`${v > 0 ? '+' : ''}${v}%`, 4, y + 3);
     });
 
-    RPM_ROWS.forEach((rpm, i) => {
-      if (i % 2 === 0 || i === RPM_ROWS.length - 1) {
+    rpmRows.forEach((rpm, i) => {
+      if (i % 2 === 0 || i === rpmRows.length - 1) {
         const x = xOf(i);
         ctx.fillText(`${(rpm / 1000).toFixed(1)}k`, x - 12, h - 8);
       }
@@ -367,7 +447,7 @@ export function initHealtechFiTuner(windowEl: HTMLDivElement): void {
       ctx.strokeStyle = 'rgba(100,150,200,0.22)';
       ctx.lineWidth = 1;
       ctx.beginPath();
-      RPM_ROWS.forEach((_, r) => {
+      rpmRows.forEach((_, r) => {
         const x = xOf(r);
         const y = yOf(currentMap()[r][colIdx]);
         if (r === 0) ctx.moveTo(x, y);
@@ -380,7 +460,7 @@ export function initHealtechFiTuner(windowEl: HTMLDivElement): void {
     ctx.strokeStyle = '#22d3ee';
     ctx.lineWidth = 2.5;
     ctx.beginPath();
-    RPM_ROWS.forEach((_, r) => {
+    rpmRows.forEach((_, r) => {
       const x = xOf(r);
       const y = yOf(currentMap()[r][graphSliceCol]);
       if (r === 0) ctx.moveTo(x, y);
@@ -388,7 +468,7 @@ export function initHealtechFiTuner(windowEl: HTMLDivElement): void {
     });
     ctx.stroke();
 
-    RPM_ROWS.forEach((_, r) => {
+    rpmRows.forEach((_, r) => {
       const val = currentMap()[r][graphSliceCol];
       const x = xOf(r);
       const y = yOf(val);
@@ -421,12 +501,14 @@ export function initHealtechFiTuner(windowEl: HTMLDivElement): void {
     if (engineSimOn && !liveTimer) {
       liveTimer = window.setInterval(() => {
         if (windowEl.style.display === 'none' || !engineSimOn) return;
-        simRpm = Math.max(1500, Math.min(activeBike().maxRpm, simRpm + Math.round((Math.random() - 0.48) * 380)));
+        const bike = activeBike();
+        const rows = bike.rpmRows;
+        simRpm = Math.max(rows[0], Math.min(bike.maxRpm, simRpm + Math.round((Math.random() - 0.48) * (bike.id === 'vzr1800' ? 210 : 380))));
         const strip = content?.querySelector('#ht-live-strip');
         if (strip) strip.innerHTML = liveKpiHtml();
         if (tab === 'map') {
           content?.querySelectorAll('.ht-cell.active-trace').forEach((el) => el.classList.remove('active-trace'));
-          const tr = findClosestIndex(RPM_ROWS, simRpm);
+          const tr = findClosestIndex(rows, simRpm);
           const tc = findClosestIndex(TPS_COLS, simTps);
           const cell = content?.querySelector(`.ht-cell[data-r="${tr}"][data-c="${tc}"]`);
           cell?.classList.add('active-trace');
@@ -439,9 +521,12 @@ export function initHealtechFiTuner(windowEl: HTMLDivElement): void {
   }
 
   function render() {
+    const bike = activeBike();
+    const rpmRows = bike.rpmRows;
+    if (selRow >= rpmRows.length) selRow = rpmRows.length - 1;
     const m = currentMap();
     const selVal = m[selRow][selCol];
-    const traceR = findClosestIndex(RPM_ROWS, simRpm);
+    const traceR = findClosestIndex(rpmRows, simRpm);
     const traceC = findClosestIndex(TPS_COLS, simTps);
 
     content.innerHTML = `
@@ -490,7 +575,7 @@ export function initHealtechFiTuner(windowEl: HTMLDivElement): void {
             ? `
           <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:space-between;background:#eceae4;padding:5px 7px;border:1px solid #aaa;">
             <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;">
-              <strong class="bmw-mono" style="font-size:10.5px;">${RPM_ROWS[selRow]} RPM / ${TPS_COLS[selCol]}% TPS:</strong>
+              <strong class="bmw-mono" style="font-size:10.5px;">${rpmRows[selRow]} RPM / ${TPS_COLS[selCol]}% TPS:</strong>
               <input id="ht-val-input" type="number" min="-100" max="100" value="${selVal}" class="bmw-input bmw-mono" style="width:58px;text-align:center;" />
               <button class="bmw-btn" data-nudge="-5">-5</button>
               <button class="bmw-btn" data-nudge="-1">-1</button>
@@ -502,10 +587,10 @@ export function initHealtechFiTuner(windowEl: HTMLDivElement): void {
               <select id="ht-preset-sel" class="bmw-select">
                 <option value="">Apply Preset...</option>
                 <option value="stock">Zero / Stock (0%)</option>
-                <option value="slipon">Slip-On Exhaust (+2~6%)</option>
-                <option value="full">Full Exhaust + Filter (+4~14%)</option>
-                <option value="decat">Decat / Track Top-End</option>
-                <option value="smooth">Smooth Low-RPM On/Off</option>
+                <option value="slipon">${bike.id === 'vzr1800' ? 'M109R Slip-Ons + K&N (+1~10%)' : 'Slip-On Exhaust (+2~6%)'}</option>
+                <option value="full">${bike.id === 'vzr1800' ? 'M109R Drag/2-1 + Airbox (+2~14%)' : 'Full Exhaust + Filter (+4~14%)'}</option>
+                <option value="decat">${bike.id === 'vzr1800' ? 'M109R Decel Pop & Torque' : 'Decat / Track Top-End'}</option>
+                <option value="smooth">${bike.id === 'vzr1800' ? 'M109R Low-RPM Surge Fix' : 'Smooth Low-RPM On/Off'}</option>
               </select>
               <button id="ht-exp-json" class="bmw-btn">JSON</button>
               <button id="ht-exp-csv" class="bmw-btn">CSV</button>
@@ -521,7 +606,7 @@ export function initHealtechFiTuner(windowEl: HTMLDivElement): void {
                 </tr>
               </thead>
               <tbody>
-                ${RPM_ROWS.map(
+                ${rpmRows.map(
                   (rpm, r) => `
                   <tr>
                     <td class="ht-rpm-hdr">${rpm}</td>
@@ -563,7 +648,7 @@ export function initHealtechFiTuner(windowEl: HTMLDivElement): void {
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
               <label style="display:flex;flex-direction:column;gap:4px;font-size:11px;font-weight:600;">
                 Simulated RPM: <span class="bmw-mono">${simRpm} RPM</span>
-                <input id="ht-rpm-slider" type="range" min="1500" max="${activeBike().maxRpm}" step="100" value="${simRpm}" />
+                <input id="ht-rpm-slider" type="range" min="${rpmRows[0]}" max="${bike.maxRpm}" step="100" value="${simRpm}" />
               </label>
               <label style="display:flex;flex-direction:column;gap:4px;font-size:11px;font-weight:600;">
                 Simulated TPS: <span class="bmw-mono">${simTps}%</span>
@@ -579,6 +664,14 @@ export function initHealtechFiTuner(windowEl: HTMLDivElement): void {
               <div style="color:#555;">Live Signal: <strong class="bmw-mono">${Math.round(tpsZeroMv + (tpsFullMv - tpsZeroMv) * (simTps / 100))} mV</strong></div>
             </div>
           </div>
+          ${
+            bike.calibrationNote
+              ? `<div class="bmw-panel" style="background:#fff8e6;border-color:#d99a00;">
+                   <div class="bmw-panel-title" style="color:#7a4b00;"><span>${escapeHtml(bike.name)} Factory Calibration Specs</span></div>
+                   <div style="font-size:11px;line-height:1.4;color:#3d2a00;">${escapeHtml(bike.calibrationNote)}</div>
+                 </div>`
+              : ''
+          }
         `
             : `
           <div class="bmw-panel" style="flex:1;min-height:0;">
@@ -636,6 +729,15 @@ export function initHealtechFiTuner(windowEl: HTMLDivElement): void {
     });
     content.querySelector('#ht-bike-sel')?.addEventListener('change', (e) => {
       bikeId = (e.target as HTMLSelectElement).value;
+      const nb = activeBike();
+      tpsZeroMv = nb.tpsZeroMv;
+      tpsFullMv = nb.tpsFullMv;
+      simRpm = Math.max(nb.rpmRows[0], Math.min(nb.maxRpm, nb.id === 'vzr1800' ? 2800 : 6200));
+      maps = {
+        A: makePresetMap('slipon', nb),
+        B: makePresetMap(nb.id === 'vzr1800' ? 'smooth' : 'stock', nb),
+      };
+      statusMsg = `Loaded ${nb.name} RPM axis (${nb.rpmRows[0]}–${nb.maxRpm} RPM) & TPS calibration.`;
       persist();
       render();
     });
@@ -673,8 +775,8 @@ export function initHealtechFiTuner(windowEl: HTMLDivElement): void {
     content.querySelector('#ht-preset-sel')?.addEventListener('change', (e) => {
       const preset = (e.target as HTMLSelectElement).value;
       if (!preset) return;
-      maps[activeSlot] = makePresetMap(preset);
-      statusMsg = `Loaded "${preset}" preset into Map Slot ${activeSlot}.`;
+      maps[activeSlot] = makePresetMap(preset, activeBike());
+      statusMsg = `Loaded "${preset}" preset into Map Slot ${activeSlot} for ${activeBike().name}.`;
       persist();
       render();
     });
@@ -702,14 +804,16 @@ export function initHealtechFiTuner(windowEl: HTMLDivElement): void {
       if (lbl) lbl.textContent = `${simTps}%`;
     });
     content.querySelector('#ht-cal-zero')?.addEventListener('click', () => {
-      tpsZeroMv = Math.round(680 + Math.random() * 120);
-      appendLog(`TPS 0% calibrated to ${tpsZeroMv} mV`);
+      const nom = activeBike().tpsZeroMv;
+      tpsZeroMv = Math.round(nom + (Math.random() - 0.5) * 40);
+      appendLog(`TPS 0% calibrated to ${tpsZeroMv} mV (nominal ${nom} mV)`);
       statusMsg = `TPS 0% point stored (${tpsZeroMv} mV).`;
       render();
     });
     content.querySelector('#ht-cal-full')?.addEventListener('click', () => {
-      tpsFullMv = Math.round(4180 + Math.random() * 180);
-      appendLog(`TPS 100% calibrated to ${tpsFullMv} mV`);
+      const nom = activeBike().tpsFullMv;
+      tpsFullMv = Math.round(nom + (Math.random() - 0.5) * 60);
+      appendLog(`TPS 100% calibrated to ${tpsFullMv} mV (nominal ${nom} mV)`);
       statusMsg = `TPS 100% point stored (${tpsFullMv} mV).`;
       render();
     });
@@ -728,7 +832,8 @@ export function initHealtechFiTuner(windowEl: HTMLDivElement): void {
     content.querySelector('#ht-ai-btn')?.addEventListener('click', async () => {
       aiBusy = true;
       render();
-      const summary = RPM_ROWS.filter((_, i) => i % 2 === 0)
+      const rows = activeRpmRows();
+      const summary = rows.filter((_, i) => i % 2 === 0)
         .map((rpm, idx) => `${rpm}: [${currentMap()[idx * 2].join(', ')}]`)
         .join('\n');
       const prompt = `You are a motorcycle dyno tuner reviewing a HealTech FI Tuner Pro USB fuel trim table (%) for a ${activeBike().name} (Slot ${activeSlot}).\nColumns (TPS%): ${TPS_COLS.join(', ')}\nSampled rows:\n${summary}\nGive 3 short, practical tuning observations (under 140 words).`;

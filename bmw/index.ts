@@ -11,6 +11,7 @@ import { initTool32 } from './apps/tool32';
 import { initWinKfp } from './apps/winkfp';
 import { initEdiabasApp } from './apps/ediabas';
 import { initDeepObd } from './apps/deepObd';
+import { initNcdEditor } from './apps/ncdEditor';
 
 export const BMW_APP_META: Record<string, { title: string; icon: string }> = {
   bmwLauncher: { title: 'BMW Tools', icon: BMW_ICONS.bmwLauncher },
@@ -20,6 +21,7 @@ export const BMW_APP_META: Record<string, { title: string; icon: string }> = {
   winkfp: { title: 'WinKFP', icon: BMW_ICONS.winkfp },
   ediabas: { title: 'EDIABAS', icon: BMW_ICONS.ediabas },
   deepObd: { title: 'DeepOBD', icon: BMW_ICONS.deepObd },
+  ncdEditor: { title: 'NCD Editor', icon: BMW_ICONS.ncdEditor },
 };
 
 export function hydrateBmwDesktopIcons(): void {
@@ -57,6 +59,9 @@ export function initBmwApp(
       return true;
     case 'deepObd':
       initDeepObd(windowEl);
+      return true;
+    case 'ncdEditor':
+      initNcdEditor(windowEl);
       return true;
     default:
       return false;

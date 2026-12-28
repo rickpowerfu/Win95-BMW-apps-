@@ -639,3 +639,69 @@
   max-height: 240px;
   overflow-y: auto;
 }
+
+/* NCD File Editor & Hex Viewer */
+.bmw-win.ncd-theme .window-titlebar {
+  background: linear-gradient(90deg, #1a237e, #0277bd);
+}
+
+.ncd-hex-view {
+  flex: 1;
+  overflow: auto;
+  background: #0d1117;
+  color: #c9d1d9;
+  font-family: 'Consolas', 'Courier New', monospace;
+  font-size: 11px;
+  padding: 8px;
+  border: 2px inset #808080;
+  min-height: 180px;
+  line-height: 1.5;
+}
+
+.ncd-hex-row {
+  display: flex;
+  gap: 10px;
+  white-space: nowrap;
+}
+
+.ncd-hex-addr {
+  color: #6e7681;
+  user-select: none;
+}
+
+.ncd-hex-cols {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.ncd-byte {
+  display: inline-block;
+  width: 18px;
+  text-align: center;
+  cursor: pointer;
+  border-radius: 2px;
+  color: #79c0ff;
+}
+
+.ncd-byte:hover:not(.empty) {
+  background: #1f6feb;
+  color: #fff;
+}
+
+.ncd-byte.changed {
+  background: #7c2d12;
+  color: #fde68a;
+  font-weight: 700;
+}
+
+.ncd-byte.selected {
+  outline: 1px solid #fff;
+  background: #0284c7;
+  color: #fff;
+}
+
+.ncd-hex-ascii {
+  color: #7ee787;
+  border-left: 1px solid #30363d;
+  padding-left: 8px;
+}

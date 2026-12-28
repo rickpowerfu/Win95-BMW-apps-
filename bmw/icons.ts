@@ -92,4 +92,15 @@ export const BMW_ICONS: Record<string, string> = {
       <text x="24" y="40" font-family="Arial,sans-serif" font-size="6.2" fill="#00e676" text-anchor="middle" font-weight="bold">DeepOBD</text>
     </svg>
   `),
+  ncdEditor: svgDataUri(`
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+      <rect x="4" y="3" width="40" height="42" rx="3" fill="#1a237e" stroke="#d0d8e4" stroke-width="2"/>
+      <rect x="7" y="6" width="34" height="8" fill="#0277bd"/>
+      <text x="24" y="12.2" font-family="Consolas,monospace" font-size="6.8" fill="#fff" text-anchor="middle" font-weight="bold">.NCD</text>
+      <rect x="7" y="17" width="34" height="24" fill="#0d1117" stroke="#5c6bc0"/>
+      <text x="10" y="25" font-family="Consolas,monospace" font-size="5.6" fill="#79c0ff">00 1A FF</text>
+      <text x="10" y="32" font-family="Consolas,monospace" font-size="5.6" fill="#fde68a">01 00 4F</text>
+      <text x="10" y="39" font-family="Consolas,monospace" font-size="5.6" fill="#7ee787">FF 03 0A</text>
+    </svg>
+  `),
 };
